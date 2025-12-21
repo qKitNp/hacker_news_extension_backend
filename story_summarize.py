@@ -1,4 +1,5 @@
 import os
+import time
 from huggingface_hub import InferenceClient
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -6,7 +7,8 @@ from openai import OpenAI
 load_dotenv()
 
 def summarize(text: str)-> str:
-    
+    # Adding a sleep to respect API rate limits
+    time.sleep(2)
     client = InferenceClient(
         provider="hf-inference",
         api_key=os.environ["HF_TOKEN"],
@@ -23,6 +25,8 @@ def summarize(text: str)-> str:
 
 
 def summarize_with_llms(text: str)-> str:
+    # Adding a sleep to respect API rate limits
+    time.sleep(2)
     client = OpenAI(
     base_url="https://router.huggingface.co/v1",
     api_key=os.environ["HF_TOKEN"],
@@ -45,13 +49,15 @@ def summarize_with_llms(text: str)-> str:
 
 
 def summarize_with_gemini(text: str)-> str:
+    # Adding a sleep to respect Gemini API free tier rate limits (15 RPM)
+    time.sleep(4)
     client = OpenAI(
         base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
         api_key=os.environ["GEMINI_API_KEY"],
     )
 
     response = client.chat.completions.create(
-        model="gemini-2.5-flash",
+        model="gemma-3-27b",
         messages=[
             {"role": "system", "content": "You will get an HTML page which contains the text of a hacker news item read it and write a 70 words or less version of it."},
             {
