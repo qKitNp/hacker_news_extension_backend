@@ -99,6 +99,33 @@ def get_random_story(db: Session = Depends(get_db)):
     return random.choice(latest_stories)
 
 
+@app.get("/latest_summaries")
+def get_latest_summaries(limit: int = 10, db: Session = Depends(get_db)):
+    # Graceful limit: cap at 100
+    limit = min(limit, 100)
+    if limit < 1:
+        limit = 1
+
+    latest_stories = db.query(db_models.Story).order_by(db_models.Story.time.desc()).limit(limit).all()
+
+    if not latest_stories:
+        raise HTTPException(status_code=404, detail="No stories found")
+
+    return [
+        {
+            "id": s.id,
+            "title": s.title,
+            "url": s.url,
+            "by": s.by,
+            "time": s.time,
+            "score": s.score,
+            "descendants": s.descendants,
+            "summary": s.summary,
+        }
+        for s in latest_stories
+    ]
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8080)
