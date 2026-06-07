@@ -33,3 +33,27 @@ class RateLimiter:
 
 # Gemini free tier: 15 RPM — use 12 to stay safely under the limit
 gemini_limiter = RateLimiter(max_calls=12, window_seconds=60.0)
+
+
+class IPRateLimiter:
+    """Per-IP rate limiter — allows max_requests per window_seconds per IP."""
+
+    def __init__(self, max_requests: int, window_seconds: float = 60.0):
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self._requests: dict[str, deque[float]] = {}
+        self._lock = threading.Lock()
+
+    def is_allowed(self, ip: str) -> bool:
+        now = time.monotonic()
+        with self._lock:
+            if ip not in self._requests:
+                self._requests[ip] = deque()
+            q = self._requests[ip]
+            # Remove timestamps outside the window
+            while q and now - q[0] > self.window_seconds:
+                q.popleft()
+            if len(q) >= self.max_requests:
+                return False
+            q.append(now)
+            return True

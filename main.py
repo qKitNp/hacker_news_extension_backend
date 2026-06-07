@@ -1,8 +1,10 @@
-from fastapi import FastAPI, Depends, HTTPException, BackgroundTasks
+from fastapi import FastAPI, Depends, HTTPException, BackgroundTasks, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from database import SessionLocal, engine
 import db_models
 from helpers import get_top_stories, get_story, summarize_story
+from rate_limiter import IPRateLimiter
 import logging
 
 logger = logging.getLogger("hn_backend")
@@ -12,6 +14,20 @@ logging.basicConfig(level=logging.INFO)
 db_models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
+
+# Per-IP rate limiter: 1000 requests per minute per IP
+ip_limiter = IPRateLimiter(max_requests=1000, window_seconds=60.0)
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    ip = request.client.host if request.client else "unknown"
+    if not ip_limiter.is_allowed(ip):
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "Rate limit exceeded. 1000 requests per minute per IP."},
+        )
+    response = await call_next(request)
+    return response
 
 # Track background processing state
 _bg_running = False
