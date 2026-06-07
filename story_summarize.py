@@ -1,8 +1,10 @@
 import os
 import time
+import re
 from huggingface_hub import InferenceClient
 from dotenv import load_dotenv
 from openai import OpenAI
+from rate_limiter import gemini_limiter
 
 load_dotenv()
 
@@ -49,15 +51,15 @@ def summarize_with_llms(text: str)-> str:
 
 
 def summarize_with_gemini(text: str)-> str:
-    # Adding a sleep to respect Gemini API free tier rate limits (15 RPM)
-    time.sleep(4)
+    # Rate-limit to max 12 RPM (Gemini free tier allows 15)
+    gemini_limiter.acquire()
     client = OpenAI(
         base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
         api_key=os.environ["GEMINI_API_KEY"],
     )
 
     response = client.chat.completions.create(
-        model="gemma-3-27b",
+        model="gemma-4-31b-it",
         messages=[
             {"role": "system", "content": "You will get an HTML page which contains the text of a hacker news item read it and write a 70 words or less version of it."},
             {
@@ -66,5 +68,8 @@ def summarize_with_gemini(text: str)-> str:
             }
         ]
     )
-    return response.choices[0].message.content
+    content = response.choices[0].message.content
+    # Strip <thought>...</thought> reasoning blocks
+    content = re.sub(r'<thought>.*?</thought>', '', content, flags=re.DOTALL).strip()
+    return content
         

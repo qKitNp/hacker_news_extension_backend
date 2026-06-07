@@ -1,13 +1,22 @@
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
 from database import SessionLocal, engine
 import db_models
 from helpers import get_top_stories, get_story, summarize_story
+import logging
+
+logger = logging.getLogger("hn_backend")
+logging.basicConfig(level=logging.INFO)
 
 # Create tables
 db_models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
+
+# Track background processing state
+_bg_running = False
+_bg_story_ids = []
+_bg_processed = 0
 
 def get_db():
     db = SessionLocal()
@@ -16,42 +25,62 @@ def get_db():
     finally:
         db.close()
 
-@app.post("/update_db")
-def update_db(limit: int = 100, db: Session = Depends(get_db)):
+def _process_stories(limit: int):
+    """Background task: fetch and summarize top stories."""
+    global _bg_running, _bg_story_ids, _bg_processed
+    _bg_running = True
+    _bg_processed = 0
+    db = SessionLocal()
     try:
-        # Get top stories
         story_ids = get_top_stories(limit=limit)
-        
-        processed_count = 0
+        _bg_story_ids = story_ids
+        logger.info(f"Processing {len(story_ids)} stories in background...")
+
         for story_id in story_ids:
-            # Check if story already exists
-            existing_story = db.query(db_models.Story).filter(db_models.Story.id == story_id).first()
-            if existing_story:
+            existing = db.query(db_models.Story).filter(db_models.Story.id == story_id).first()
+            if existing:
                 continue
 
-            # Fetch story details
             story_data = get_story(story_id)
-            
-            # Summarize
             summarize_story(story_data)
-            
-            # Convert to DB model
-            # Exclude list fields that are not in the DB model
             story_dict = story_data.dict(exclude={'kids', 'parts'})
-            
-            # Create or update
-            # We use merge to handle upserts (updates if id exists)
             db_story = db_models.Story(**story_dict)
             db.merge(db_story)
-            
-            processed_count += 1
-            
             db.commit()
-        return {"message": f"Successfully processed {processed_count} stories.", "ids": story_ids}
-        
+            _bg_processed += 1
+            logger.info(f"Processed story {story_id} ({_bg_processed}/{len(story_ids)} new)")
+
+        logger.info(f"Done. Processed {_bg_processed} new stories.")
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Background processing error: {e}")
+    finally:
+        db.close()
+        _bg_running = False
+
+@app.post("/update_db")
+def update_db(limit: int = 100, background_tasks: BackgroundTasks = None):
+    global _bg_running
+    if _bg_running:
+        return {
+            "message": "Processing already in progress.",
+            "processed_so_far": _bg_processed,
+            "total_to_process": len(_bg_story_ids),
+        }
+    background_tasks.add_task(_process_stories, limit)
+    return {
+        "message": f"Started background processing of up to {limit} top stories (max 12/min rate-limited).",
+    }
+
+@app.get("/status")
+def update_status():
+    global _bg_running, _bg_processed, _bg_story_ids
+    return {
+        "running": _bg_running,
+        "processed": _bg_processed,
+        "total": len(_bg_story_ids),
+        "story_ids": _bg_story_ids,
+    }
 
 import random
 
