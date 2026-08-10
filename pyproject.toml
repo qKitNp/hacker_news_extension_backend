@@ -1,9 +1,12 @@
 [project]
-name = "backend"
+name = "hacker-news-extension-backend"
 version = "0.1.0"
-description = "Add your description here"
+description = "FastAPI service that summarizes Hacker News top stories for the Hacker Space Chrome extension."
 readme = "README.md"
 requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "qKitNp" }]
+keywords = ["hacker-news", "fastapi", "summarization", "chrome-extension"]
 dependencies = [
     "beautifulsoup4>=4.14.3",
     "fastapi[standard]>=0.123.5",

@@ -1,12 +1,37 @@
-# Python-generated files
+# Python
 __pycache__/
 *.py[oc]
+*.egg-info/
 build/
 dist/
 wheels/
-*.egg-info
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # Virtual environments
-.venv
+.venv/
+venv/
 
+# Secrets & local env
 .env
+.env.*
+!.env.example
+
+# Runtime data
+database/*.db
+database/*.db-*
+*.sqlite3
+
+# Editor / OS
+.DS_Store
+**/.DS_Store
+.idea/
+.vscode/
+*.log
+
+# Packaging
+*.zip
+*.tar.gz

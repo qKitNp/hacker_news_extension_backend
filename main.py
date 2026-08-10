@@ -317,7 +317,7 @@ def get_random_story(db: Session = Depends(get_db)):
     stories = get_fresh_stories(db, limit=100)
     if not stories:
         raise HTTPException(status_code=404, detail="No stories found")
-    return random.choice(stories)
+    return _story_to_public(random.choice(stories))
 
 
 @app.get("/latest_summaries")

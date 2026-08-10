@@ -15,11 +15,16 @@ RUN uv sync --frozen --no-install-project --no-dev
 # Copy the rest of the project
 COPY . /app/
 
+# SQLite lives here — mount a volume in production for persistence
+RUN mkdir -p /app/database
+
 # Place the virtual environment in the path
 ENV PATH="/app/.venv/bin:$PATH"
 
 # Reset the entrypoint, don't invoke `uv`
 ENTRYPOINT []
+
+EXPOSE 8080
 
 # Run the application
 CMD ["fastapi", "run", "main.py", "--port", "8080", "--host", "0.0.0.0"]
