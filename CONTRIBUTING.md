@@ -9,6 +9,10 @@ Thanks for improving the Hacker Space summarizer backend.
 3. **Be gentle on the network** — rate limits, timeouts, and User-Agent already exist; don’t remove them without a plan.
 4. **Prefer small PRs** with a clear “why”.
 
+## Branch protection
+
+`main` is protected (no force-push, no branch deletion). Prefer pull requests for external contributions. Maintainers may push with admin bypass when needed.
+
 ## Setup
 
 See [README.md](./README.md#quick-start).
