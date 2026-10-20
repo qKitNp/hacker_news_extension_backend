@@ -13,22 +13,27 @@ class RateLimiter:
         self.lock = threading.Lock()
 
     def acquire(self):
-        """Block until a call slot is available, then record it."""
-        with self.lock:
-            now = time.monotonic()
-            # Drop timestamps outside the window
-            while self.timestamps and now - self.timestamps[0] > self.window_seconds:
-                self.timestamps.popleft()
+        """Block until a call slot is available, then record it.
 
-            if len(self.timestamps) >= self.max_calls:
-                # Wait until the oldest call exits the window
+        Fixed: never sleeps while holding the lock and never recurses
+        into acquire() (the old version self-deadlocked the first time
+        the bucket filled up, wedging the background updater forever).
+        """
+        while True:
+            with self.lock:
+                now = time.monotonic()
+                # Drop timestamps outside the window
+                while self.timestamps and now - self.timestamps[0] > self.window_seconds:
+                    self.timestamps.popleft()
+
+                if len(self.timestamps) < self.max_calls:
+                    self.timestamps.append(time.monotonic())
+                    return
+
+                # Bucket full: compute wait outside the lock
                 sleep_for = self.timestamps[0] + self.window_seconds - now + 0.1
-                if sleep_for > 0:
-                    time.sleep(sleep_for)
-                # Recursively retry after sleeping
-                return self.acquire()
-
-            self.timestamps.append(time.monotonic())
+            if sleep_for > 0:
+                time.sleep(sleep_for)
 
 
 # Gemini free tier: 15 RPM — use 12 to stay safely under the limit
